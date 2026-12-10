@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evidence Bag</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Syne:wght@700;800&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0e0c14; --surface: #18151f; --card: #211e2a;
+    --border: rgba(255,255,255,0.08); --border-strong: rgba(255,255,255,0.18);
+    --text: #f0edf8; --muted: #7a748a; --accent: #7c5cfc;
+    --accent-dim: rgba(124,92,252,0.15); --accent-border: rgba(124,92,252,0.4);
+    --success: #3ecf8e; --danger: #f26b6b; --gold: #f5c842;
+    --tape: #e8c547;
+  }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 18px 28px; border-bottom: 1px solid var(--border); }
+  .brand { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; }
+  .brand span { color: var(--accent); }
+  .badge { font-size: 11px; font-weight: 500; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 999px; padding: 3px 10px; }
+  .admin-btn { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; cursor: pointer; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; transition: all 0.15s; font-family: 'Inter', sans-serif; }
+  .admin-btn:hover { color: var(--text); border-color: var(--border-strong); }
+  .admin-btn.active { color: var(--accent); border-color: var(--accent-border); background: var(--accent-dim); }
+
+  .tape { background: repeating-linear-gradient(-45deg, var(--tape) 0 22px, #111 22px 44px); height: 10px; }
+
+  .sync-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .sync-dot.ok { background: var(--success); }
+  .sync-dot.err { background: var(--danger); }
+  .sync-dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 32px 24px; }
+
+  .challenge-header { text-align: center; margin-bottom: 32px; }
+  .challenge-header .emoji { font-size: 44px; margin-bottom: 10px; }
+  .challenge-header h1 { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 10px; }
+  .challenge-header p { font-size: 14px; color: var(--muted); max-width: 520px; margin: 0 auto; line-height: 1.6; }
+
+  .how-to { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; margin-bottom: 24px; }
+  .how-to h2 { font-family: 'Syne', sans-serif; font-size: 15px; margin-bottom: 10px; }
+  .steps { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; }
+  .steps li { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .steps li::marker { color: var(--accent); font-weight: 600; }
+  .prompt-box { margin: 12px 0 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-size: 12px; color: var(--text); line-height: 1.6; position: relative; }
+  .copy-btn { margin-top: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: 8px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .copy-btn:hover { background: var(--accent); color: #fff; }
+
+  .phase-banner { text-align: center; padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 500; margin-bottom: 24px; }
+  .phase-banner.collecting { background: rgba(62,207,142,0.1); color: var(--success); border: 1px solid rgba(62,207,142,0.3); }
+  .phase-banner.reveal { background: rgba(245,200,66,0.1); color: var(--gold); border: 1px solid rgba(245,200,66,0.3); }
+
+  .admin-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 28px; display: none; }
+  .admin-panel.visible { display: block; }
+  .admin-panel h3 { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+  .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .admin-action-btn { padding: 8px 14px; font-size: 12px; font-weight: 600; border-radius: 8px; cursor: pointer; font-family: 'Inter', sans-serif; border: 1px solid var(--border); background: var(--card); color: var(--text); transition: all 0.15s; }
+  .admin-action-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .admin-action-btn.primary:hover { opacity: 0.85; }
+  .admin-action-btn.danger { border-color: rgba(242,107,107,0.3); color: var(--danger); }
+  .admin-action-btn.danger:hover { background: rgba(242,107,107,0.1); }
+
+  .submit-section { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 32px; }
+  .submit-section h2 { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+  .form-row { display: flex; flex-direction: column; gap: 14px; }
+  .field-label { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 5px; display: block; }
+  .field-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .form-row input[type=text], .form-row textarea { width: 100%; padding: 10px 14px; font-size: 14px; font-family: 'Inter', sans-serif; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); outline: none; transition: border-color 0.15s; resize: vertical; }
+  .form-row textarea { min-height: 110px; line-height: 1.55; }
+  .form-row input:focus, .form-row textarea:focus { border-color: var(--accent-border); }
+  .form-row input::placeholder, .form-row textarea::placeholder { color: var(--muted); }
+
+  .upload-area { border: 2px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.15s; background: var(--surface); position: relative; }
+  .upload-area:hover { border-color: var(--accent-border); background: var(--accent-dim); }
+  .upload-area.has-image { border-style: solid; border-color: var(--success); padding: 8px; }
+  .upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-label { font-size: 13px; color: var(--muted); pointer-events: none; line-height: 1.6; }
+  .upload-label span { color: var(--accent); font-weight: 500; }
+  .preview-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; display: none; }
+  .preview-img.show { display: block; }
+
+  .submit-btn { width: 100%; padding: 12px; font-size: 14px; font-weight: 600; background: var(--accent); color: #fff; border: none; border-radius: 10px; cursor: pointer; font-family: 'Inter', sans-serif; transition: opacity 0.15s; }
+  .submit-btn:hover { opacity: 0.85; }
+  .submit-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .form-err { font-size: 12px; color: var(--danger); display: none; }
+  .form-err.show { display: block; }
+  .form-success { font-size: 13px; color: var(--success); display: none; }
+  .form-success.show { display: block; }
+
+  .entries-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .entries-header h2 { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .entry-count { font-size: 12px; color: var(--muted); }
+  .cases { display: flex; flex-direction: column; gap: 16px; }
+
+  .case-card { background: #f3ecd8; color: #2a2418; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+  .case-card.winner { outline: 3px solid var(--gold); }
+  .case-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-bottom: 1px dashed rgba(42,36,24,0.3); }
+  .case-number { font-family: 'Special Elite', 'Courier New', monospace; font-size: 15px; letter-spacing: 0.04em; }
+  .case-status { font-family: 'Special Elite', 'Courier New', monospace; font-size: 12px; color: #a3261c; border: 2px solid #a3261c; padding: 2px 8px; transform: rotate(-4deg); }
+  .case-status.solved { color: #1f6b3e; border-color: #1f6b3e; }
+  .case-body { padding: 16px 18px; }
+  .report { font-family: 'Special Elite', 'Courier New', monospace; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; }
+
+  .evidence-photo { margin-top: 14px; display: none; }
+  .evidence-photo.show { display: block; }
+  .evidence-photo img { width: 100%; max-height: 380px; object-fit: cover; border-radius: 4px; border: 6px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
+  .sealed { margin-top: 14px; padding: 14px; text-align: center; border: 2px dashed rgba(42,36,24,0.35); border-radius: 4px; font-size: 13px; color: #6b5f48; }
+
+  .suspect { margin-top: 12px; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; display: none; }
+  .suspect.show { display: block; }
+  .admin-hint { margin-top: 10px; font-size: 12px; color: #6b5f48; background: rgba(42,36,24,0.08); border-radius: 4px; padding: 6px 10px; }
+
+  .case-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .vote-btn { display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 12px; font-weight: 600; border-radius: 8px; cursor: pointer; border: 1px solid rgba(42,36,24,0.25); background: transparent; color: #2a2418; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+  .vote-btn:hover, .vote-btn.voted { background: #2a2418; color: #f3ecd8; }
+  .vote-count { font-family: 'Syne', sans-serif; font-weight: 800; }
+  .del-btn { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(163,38,28,0.4); background: none; color: #a3261c; font-size: 12px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .del-btn:hover { background: rgba(163,38,28,0.1); }
+
+  .guesses-wrap { background: var(--card); color: var(--text); padding: 14px 18px; }
+  .guesses-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .guesses-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .guess-item { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
+  .guess-author { font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .guess-text { color: var(--muted); }
+  .guess-item.correct .guess-text { color: var(--success); font-weight: 600; }
+  .no-guesses { font-size: 12px; color: var(--muted); font-style: italic; margin-bottom: 10px; }
+  .guess-form { display: flex; gap: 6px; flex-wrap: wrap; }
+  .guess-name-input, .guess-text-input { font-size: 13px; font-family: 'Inter', sans-serif; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 7px 10px; outline: none; }
+  .guess-name-input:focus, .guess-text-input:focus { border-color: var(--accent-border); }
+  .guess-name-input::placeholder, .guess-text-input::placeholder { color: var(--muted); }
+  .guess-name-input { width: 120px; flex-shrink: 0; }
+  .guess-text-input { flex: 1; min-width: 120px; }
+  .guess-submit-btn { padding: 7px 14px; font-size: 12px; font-weight: 600; background: var(--accent); border: none; border-radius: 8px; color: #fff; cursor: pointer; font-family: 'Inter', sans-serif; white-space: nowrap; }
+  .guess-submit-btn:hover { opacity: 0.85; }
+  .guess-submit-btn:disabled { opacity: 0.4; }
+
+  .empty { text-align: center; padding: 48px 24px; color: var(--muted); font-size: 14px; }
+  .empty .big { font-size: 36px; margin-bottom: 8px; }
+
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(14,12,20,0.85); align-items: center; justify-content: center; z-index: 100; }
+  .overlay.open { display: flex; }
+  .overlay-box { background: var(--card); border: 1px solid var(--border-strong); border-radius: 16px; padding: 28px 24px; width: 320px; max-width: 90vw; }
+  .overlay-box h2 { font-family: 'Syne', sans-serif; font-size: 18px; margin-bottom: 6px; }
+  .overlay-box p { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .overlay-box input { width: 100%; padding: 10px 12px; font-size: 14px; font-family: 'Inter', sans-serif; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); outline: none; margin-bottom: 10px; }
+  .overlay-err { font-size: 12px; color: var(--danger); min-height: 16px; margin-bottom: 10px; }
+  .overlay-actions { display: flex; gap: 8px; }
+  .overlay-actions button { flex: 1; padding: 10px; font-size: 13px; font-weight: 600; border-radius: 8px; cursor: pointer; font-family: 'Inter', sans-serif; border: none; }
+  .btn-cancel { background: var(--border); color: var(--muted); }
+  .btn-unlock { background: var(--accent); color: #fff; }
+
+  .confetti-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 200; overflow: hidden; }
+  .confetto { position: absolute; opacity: 0; animation: cffall linear forwards; border-radius: 2px; }
+  @keyframes cffall { 0%{opacity:1;transform:translateY(-10px) rotate(0)} 100%{opacity:0;transform:translateY(100vh) rotate(540deg)} }
+  @media (prefers-reduced-motion: reduce) { .confetto { display: none; } .sync-dot.loading { animation: none; } }
+
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (max-width: 600px) {
+    .page { padding: 20px 14px; }
+    .header { padding: 14px 16px; }
+    .challenge-header h1 { font-size: 22px; }
+    .guess-form { flex-direction: column; }
+    .guess-name-input { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="brand">Evidence <span>Bag</span> 🕵️</div>
+    <div class="badge">Oreo League</div>
+  </div>
+  <button class="admin-btn" id="adminBtn" onclick="handleAdminToggle()">
+    <span id="lockIcon">🔒</span><span id="adminLabel">Admin</span>
+  </button>
+</header>
+<div class="tape" aria-hidden="true"></div>
+
+<div class="sync-bar">
+  <div class="sync-dot loading" id="syncDot"></div>
+  <span id="syncMsg">Connecting...</span>
+</div>
+
+<div class="page">
+  <div class="challenge-header">
+    <div class="emoji">🎒</div>
+    <h1>Whose evidence is this?</h1>
+    <p>Empty your bag or pockets, lay 3 to 5 items on the table like crime scene evidence, and let AI write the detective report. Everyone reads the reports and guesses the suspect.</p>
+  </div>
+
+  <div class="how-to">
+    <h2>How to play</h2>
+    <ol class="steps">
+      <li>Pick 3 to 5 items from your bag or pockets and lay them out on the table</li>
+      <li>Take a photo of them</li>
+      <li>Upload the photo to ChatGPT, Claude or any AI with this prompt:</li>
+    </ol>
+    <div class="prompt-box" id="promptText">I'm playing a detective game. This photo shows items from someone's bag laid out as crime scene evidence. Write a short, dramatic detective report (max 5 sentences) analysing each item and deducing the suspect's personality and habits. Don't guess a name.</div>
+    <button class="copy-btn" id="copyBtn" onclick="copyPrompt()">Copy prompt</button>
+    <ol class="steps" start="4" style="margin-top:12px;">
+      <li>Submit the report and the photo below. Only the report is shown until the big reveal</li>
+      <li>Read the other reports and guess the suspects</li>
+    </ol>
+  </div>
+
+  <div class="phase-banner collecting" id="phaseBanner">🔍 Cases are open. Submit your evidence and start investigating</div>
+
+  <div class="admin-panel" id="adminPanel">
+    <h3>Admin controls</h3>
+    <div class="admin-actions">
+      <button class="admin-action-btn primary" onclick="revealAll()">🎭 Reveal suspects and evidence</button>
+      <button class="admin-action-btn danger" onclick="resetAll()">🗑 Reset game</button>
+    </div>
+  </div>
+
+  <div class="submit-section">
+    <h2>Submit your evidence</h2>
+    <div class="form-row">
+      <div>
+        <label class="field-label" for="authorInput">Your name</label>
+        <input type="text" id="authorInput" placeholder="e.g. Alexandra" maxlength="30" />
+        <div class="field-hint">Hidden until the reveal</div>
+      </div>
+      <div>
+        <label class="field-label" for="reportInput">AI detective report</label>
+        <textarea id="reportInput" placeholder="Paste the AI's report here. This is what everyone reads."></textarea>
+      </div>
+      <div>
+        <span class="field-label">Photo of your evidence</span>
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(this)" aria-label="Upload evidence photo" />
+          <div class="upload-label" id="uploadLabel">📸 Tap to upload or take a photo<br><span>Stays sealed until the reveal</span></div>
+          <img class="preview-img" id="previewImg" alt="Preview of your evidence photo" />
+        </div>
+      </div>
+      <div class="form-err" id="formErr"></div>
+      <div class="form-success" id="formSuccess"></div>
+      <button class="submit-btn" id="submitBtn" onclick="submitEntry()">Submit evidence</button>
+    </div>
+  </div>
+
+  <div class="entries-header">
+    <h2>Open cases</h2>
+    <div class="entry-count" id="entryCount">0 cases</div>
+  </div>
+  <div class="cases" id="casesList"></div>
+</div>
+
+<div class="overlay" id="lockOverlay">
+  <div class="overlay-box">
+    <h2>Admin access</h2>
+    <p>Enter the password to manage the game.</p>
+    <input type="password" id="pwInput" placeholder="Password" />
+    <div class="overlay-err" id="lockErr"></div>
+    <div class="overlay-actions">
+      <button class="btn-cancel" onclick="closeLock()">Cancel</button>
+      <button class="btn-unlock" onclick="tryUnlock()">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti-wrap" id="confettiWrap"></div>
+
+<script>
+  const ADMIN_PASSWORD = 'academy2026';
+  const SUPABASE_URL = 'https://xetlpfwgnxphrlddqhzs.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhldGxwZndnbnhwaHJsZGRxaHpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5NjA5NTMsImV4cCI6MjEwNzUzNjk1M30.iSUVfQoC6JyMyEqjV-N3Cd6_ADkeZMJHR7cSVjb7Hj0';
+  const ENTRIES_API = `${SUPABASE_URL}/rest/v1/evidence_entries`;
+  const GUESSES_API = `${SUPABASE_URL}/rest/v1/evidence_guesses`;
+  const META_API = `${SUPABASE_URL}/rest/v1/challenge_meta`;
+  const META_KEY = 'evidence_revealed';
+  const HEADERS = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Prefer': 'return=minimal' };
+
+  let entries = [], guesses = [], revealed = false, isAdmin = false;
+  let myVote = null;
+  try { myVote = localStorage.getItem('oreo_evidence_vote'); } catch(e) {}
+  let selectedImageBase64 = null;
+
+  function setSyncStatus(state, msg) {
+    document.getElementById('syncDot').className = 'sync-dot ' + state;
+    document.getElementById('syncMsg').textContent = msg;
+  }
+  function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  function copyPrompt() {
+    const text = document.getElementById('promptText').textContent;
+    const btn = document.getElementById('copyBtn');
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => btn.textContent = 'Copy prompt', 1800);
+    }).catch(() => { btn.textContent = 'Select and copy the text above'; });
+  }
+
+  function handleFileSelect(input) {
+    const file = input.files[0];
+    const err = document.getElementById('formErr');
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      err.textContent = 'That photo is over 15MB. Choose a smaller one.';
+      err.classList.add('show'); return;
+    }
+    err.classList.remove('show');
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 900;
+        let w = img.width, h = img.height;
+        if (w > h && w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+        else if (h >= w && h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        selectedImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
+        const preview = document.getElementById('previewImg');
+        preview.src = selectedImageBase64;
+        preview.classList.add('show');
+        document.getElementById('uploadLabel').style.display = 'none';
+        document.getElementById('uploadArea').classList.add('has-image');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function load() {
+    try {
+      const [eRes, gRes, mRes] = await Promise.all([
+        fetch(ENTRIES_API + '?order=id.asc', { headers: HEADERS }),
+        fetch(GUESSES_API + '?order=id.asc', { headers: HEADERS }),
+        fetch(`${META_API}?key=eq.${META_KEY}`, { headers: HEADERS })
+      ]);
+      if (!eRes.ok || !gRes.ok) throw new Error();
+      entries = await eRes.json();
+      guesses = await gRes.json();
+      if (mRes.ok) {
+        const meta = await mRes.json();
+        revealed = meta.length > 0 && meta[0].value === 'true';
+      }
+      setSyncStatus('ok', 'Live, synced just now');
+      render();
+    } catch(e) { setSyncStatus('err', 'Connection lost. Retrying...'); }
+  }
+
+  async function submitEntry() {
+    const author = document.getElementById('authorInput').value.trim();
+    const report = document.getElementById('reportInput').value.trim();
+    const err = document.getElementById('formErr');
+    const suc = document.getElementById('formSuccess');
+    err.classList.remove('show'); suc.classList.remove('show');
+
+    if (!author) { err.textContent = 'Add your name.'; err.classList.add('show'); return; }
+    if (!report) { err.textContent = 'Paste the AI detective report.'; err.classList.add('show'); return; }
+    if (!selectedImageBase64) { err.textContent = 'Upload a photo of your evidence.'; err.classList.add('show'); return; }
+    if (entries.find(e => e.author.toLowerCase() === author.toLowerCase())) {
+      err.textContent = 'This name already submitted evidence.'; err.classList.add('show'); return;
+    }
+
+    document.getElementById('submitBtn').disabled = true;
+    setSyncStatus('loading', 'Uploading evidence...');
+    try {
+      const res = await fetch(ENTRIES_API, {
+        method: 'POST', headers: HEADERS,
+        body: JSON.stringify({ author, report, image_data: selectedImageBase64, votes: 0 })
+      });
+      if (!res.ok) throw new Error();
+      document.getElementById('authorInput').value = '';
+      document.getElementById('reportInput').value = '';
+      document.getElementById('previewImg').classList.remove('show');
+      document.getElementById('uploadLabel').style.display = '';
+      document.getElementById('uploadArea').classList.remove('has-image');
+      document.getElementById('fileInput').value = '';
+      selectedImageBase64 = null;
+      suc.textContent = '🕵️ Evidence submitted. Now go investigate the other cases.';
+      suc.classList.add('show');
+      await load();
+    } catch(e) {
+      err.textContent = 'Upload failed. Check your connection and submit again.';
+      err.classList.add('show'); setSyncStatus('err', 'Upload failed');
+    }
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  async function submitGuess(entryId, btnEl) {
+    const nameEl = document.getElementById(`gname-${entryId}`);
+    const textEl = document.getElementById(`gtext-${entryId}`);
+    const name = nameEl.value.trim(), text = textEl.value.trim();
+    if (!name || !text) { (name ? textEl : nameEl).focus(); return; }
+    try { localStorage.setItem('oreo_evidence_name', name); } catch(e) {}
+    btnEl.disabled = true;
+    try {
+      const res = await fetch(GUESSES_API, {
+        method: 'POST', headers: HEADERS,
+        body: JSON.stringify({ entry_id: entryId, guesser_name: name, guess: text })
+      });
+      if (!res.ok) throw new Error();
+      textEl.value = '';
+      await load();
+    } catch(e) { setSyncStatus('err', 'Guess not saved. Try again.'); }
+    btnEl.disabled = false;
+  }
+
+  async function vote(id) {
+    if (myVote === String(id)) return;
+    const prev = myVote;
+    myVote = String(id);
+    try { localStorage.setItem('oreo_evidence_vote', myVote); } catch(e) {}
+    const e = entries.find(e => e.id === id);
+    if (!e) return;
+    e.votes = (e.votes || 0) + 1;
+    if (prev) {
+      const p = entries.find(x => String(x.id) === prev);
+      if (p) { p.votes = Math.max(0,(p.votes||0)-1); await fetch(`${ENTRIES_API}?id=eq.${p.id}`, { method:'PATCH', headers:HEADERS, body:JSON.stringify({votes:p.votes}) }); }
+    }
+    render();
+    await fetch(`${ENTRIES_API}?id=eq.${id}`, { method:'PATCH', headers:HEADERS, body:JSON.stringify({votes:e.votes}) });
+    setSyncStatus('ok', 'Vote saved');
+  }
+
+  async function revealAll() {
+    if (!confirm('Reveal every suspect and evidence photo?')) return;
+    revealed = true;
+    await fetch(`${META_API}?key=eq.${META_KEY}`, { method: 'DELETE', headers: HEADERS });
+    await fetch(META_API, { method: 'POST', headers: HEADERS, body: JSON.stringify({ key: META_KEY, value: 'true' }) });
+    confetti(); render();
+  }
+
+  async function deleteEntry(id, num) {
+    if (!confirm(`Delete case #${num} and its guesses?`)) return;
+    await fetch(`${GUESSES_API}?entry_id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+    await fetch(`${ENTRIES_API}?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+    await load();
+  }
+
+  async function resetAll() {
+    if (!confirm('Delete all cases and guesses?')) return;
+    await fetch(GUESSES_API + '?id=gte.0', { method: 'DELETE', headers: HEADERS });
+    await fetch(ENTRIES_API + '?id=gte.0', { method: 'DELETE', headers: HEADERS });
+    await fetch(`${META_API}?key=eq.${META_KEY}`, { method: 'DELETE', headers: HEADERS });
+    revealed = false; myVote = null;
+    try { localStorage.removeItem('oreo_evidence_vote'); } catch(e) {}
+    await load();
+  }
+
+  function getWinners() {
+    if (!entries.length) return [];
+    const max = Math.max(...entries.map(e => e.votes||0));
+    if (max === 0) return [];
+    return entries.filter(e => (e.votes||0) === max);
+  }
+
+  function isCorrect(guessText, author) {
+    const g = guessText.toLowerCase();
+    return author.toLowerCase().split(/\s+/).some(part => part.length > 2 && g.includes(part));
+  }
+
+  function render() {
+    const winners = getWinners();
+    const banner = document.getElementById('phaseBanner');
+    if (revealed) {
+      banner.className = 'phase-banner reveal';
+      banner.textContent = winners.length
+        ? `🏆 Best report: ${winners.map(w => w.author).join(' & ')}`
+        : '🎭 All suspects revealed';
+    } else {
+      banner.className = 'phase-banner collecting';
+      banner.textContent = '🔍 Cases are open. Submit your evidence and start investigating';
+    }
+
+    document.getElementById('adminPanel').className = isAdmin ? 'admin-panel visible' : 'admin-panel';
+    document.getElementById('entryCount').textContent = `${entries.length} case${entries.length!==1?'s':''}`;
+
+    // Keep typed guesses while re-rendering
+    const drafts = {};
+    entries.forEach(e => {
+      const n = document.getElementById(`gname-${e.id}`), t = document.getElementById(`gtext-${e.id}`);
+      if (n || t) drafts[e.id] = { n: n ? n.value : '', t: t ? t.value : '', focus: document.activeElement === t ? 't' : document.activeElement === n ? 'n' : null };
+    });
+    let savedName = '';
+    try { savedName = localStorage.getItem('oreo_evidence_name') || ''; } catch(e) {}
+
+    const list = document.getElementById('casesList');
+    if (!entries.length) {
+      list.innerHTML = '<div class="empty"><div class="big">🕵️</div>No cases yet. Submit the first evidence.</div>';
+      return;
+    }
+
+    list.innerHTML = entries.map((e, i) => {
+      const num = i + 1;
+      const isWinner = revealed && winners.some(w => w.id === e.id);
+      const isMyVote = myVote === String(e.id);
+      const entryGuesses = guesses.filter(g => g.entry_id === e.id);
+
+      const guessesList = entryGuesses.length
+        ? entryGuesses.map(g => {
+            const ok = revealed && isCorrect(g.guess, e.author);
+            return `<div class="guess-item${ok?' correct':''}"><span class="guess-author">${esc(g.guesser_name)}:</span><span class="guess-text">${esc(g.guess)}${ok?' ✓':''}</span></div>`;
+          }).join('')
+        : `<div class="no-guesses">No guesses yet. Who's the suspect?</div>`;
+
+      const showPhoto = revealed || isAdmin;
+      const photo = showPhoto
+        ? `<div class="evidence-photo show"><img src="${esc(e.image_data)}" alt="Evidence for case ${num}" loading="lazy" /></div>`
+        : `<div class="sealed">🔒 Evidence photo sealed until the reveal</div>`;
+      const adminHint = isAdmin && !revealed ? `<div class="admin-hint">Suspect: ${esc(e.author)}</div>` : '';
+      const delBtn = isAdmin ? `<button class="del-btn" onclick="deleteEntry(${e.id},${num})">Delete</button>` : '';
+
+      return `<article class="case-card${isWinner?' winner':''}">
+        <div class="case-head">
+          <div class="case-number">CASE FILE #${String(num).padStart(3,'0')} ${isWinner?'🏆':''}</div>
+          <div class="case-status${revealed?' solved':''}">${revealed?'SOLVED':'UNSOLVED'}</div>
+        </div>
+        <div class="case-body">
+          <div class="report">${esc(e.report)}</div>
+          ${photo}
+          <div class="suspect${revealed?' show':''}">Suspect: ${esc(e.author)}</div>
+          ${adminHint}
+          <div class="case-actions">
+            <button class="vote-btn${isMyVote?' voted':''}" onclick="vote(${e.id})" aria-label="Vote for case ${num}">🍪 Best report <span class="vote-count">${e.votes||0}</span></button>
+            ${delBtn}
+          </div>
+        </div>
+        <div class="guesses-wrap">
+          <div class="guesses-title">Guesses</div>
+          <div class="guesses-list">${guessesList}</div>
+          <div class="guess-form">
+            <input class="guess-name-input" id="gname-${e.id}" placeholder="Your name" maxlength="25" aria-label="Your name" />
+            <input class="guess-text-input" id="gtext-${e.id}" placeholder="I think the suspect is..." maxlength="60" aria-label="Your guess for case ${num}" />
+            <button class="guess-submit-btn" onclick="submitGuess(${e.id}, this)">Guess</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('');
+
+    entries.forEach(e => {
+      const n = document.getElementById(`gname-${e.id}`), t = document.getElementById(`gtext-${e.id}`);
+      const d = drafts[e.id];
+      n.value = d ? d.n || savedName : savedName;
+      if (d) t.value = d.t;
+      if (d && d.focus === 't') t.focus();
+      if (d && d.focus === 'n') n.focus();
+      t.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); t.nextElementSibling.click(); } });
+    });
+  }
+
+  function handleAdminToggle() {
+    if (isAdmin) { lockAdmin(); return; }
+    document.getElementById('pwInput').value = '';
+    document.getElementById('lockErr').textContent = '';
+    document.getElementById('lockOverlay').classList.add('open');
+    setTimeout(() => document.getElementById('pwInput').focus(), 50);
+  }
+  function tryUnlock() {
+    if (document.getElementById('pwInput').value === ADMIN_PASSWORD) {
+      isAdmin = true; closeLock();
+      document.getElementById('adminBtn').classList.add('active');
+      document.getElementById('lockIcon').textContent = '🔓';
+      document.getElementById('adminLabel').textContent = 'Admin on';
+      render();
+    } else { document.getElementById('lockErr').textContent = 'Wrong password.'; document.getElementById('pwInput').select(); }
+  }
+  function lockAdmin() {
+    isAdmin = false;
+    document.getElementById('adminBtn').classList.remove('active');
+    document.getElementById('lockIcon').textContent = '🔒';
+    document.getElementById('adminLabel').textContent = 'Admin';
+    render();
+  }
+  function closeLock() { document.getElementById('lockOverlay').classList.remove('open'); }
+
+  function confetti() {
+    const wrap = document.getElementById('confettiWrap');
+    const colors = ['#7c5cfc','#f5c842','#3ecf8e','#f26b6b','#6ab0f5','#e8c547'];
+    for (let i = 0; i < 60; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetto';
+      const size = 5 + Math.random() * 8;
+      el.style.cssText = `left:${Math.random()*100}%;top:-12px;width:${size}px;height:${size}px;background:${colors[Math.floor(Math.random()*colors.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${1+Math.random()*1.2}s;animation-delay:${Math.random()*0.5}s;`;
+      wrap.appendChild(el);
+      el.addEventListener('animationend', () => el.remove());
+    }
+  }
+
+  document.getElementById('pwInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+  document.getElementById('lockOverlay').addEventListener('click', e => { if (e.target === document.getElementById('lockOverlay')) closeLock(); });
+
+  load();
+  setInterval(load, 8000);
+</script>
+</body>
+</html>
