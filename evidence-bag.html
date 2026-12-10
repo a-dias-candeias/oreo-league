@@ -75,14 +75,6 @@
   .form-row input:focus, .form-row textarea:focus { border-color: var(--accent-border); }
   .form-row input::placeholder, .form-row textarea::placeholder { color: var(--muted); }
 
-  .upload-area { border: 2px dashed var(--border); border-radius: 10px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.15s; background: var(--surface); position: relative; }
-  .upload-area:hover { border-color: var(--accent-border); background: var(--accent-dim); }
-  .upload-area.has-image { border-style: solid; border-color: var(--success); padding: 8px; }
-  .upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
-  .upload-label { font-size: 13px; color: var(--muted); pointer-events: none; line-height: 1.6; }
-  .upload-label span { color: var(--accent); font-weight: 500; }
-  .preview-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; display: none; }
-  .preview-img.show { display: block; }
 
   .submit-btn { width: 100%; padding: 12px; font-size: 14px; font-weight: 600; background: var(--accent); color: #fff; border: none; border-radius: 10px; cursor: pointer; font-family: 'Inter', sans-serif; transition: opacity 0.15s; }
   .submit-btn:hover { opacity: 0.85; }
@@ -106,9 +98,8 @@
   .case-body { padding: 16px 18px; }
   .report { font-family: 'Special Elite', 'Courier New', monospace; font-size: 14.5px; line-height: 1.7; white-space: pre-wrap; }
 
-  .evidence-photo { margin-top: 14px; display: none; }
-  .evidence-photo.show { display: block; }
-  .evidence-photo img { width: 100%; max-height: 380px; object-fit: cover; border-radius: 4px; border: 6px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
+  .evidence-list { margin-top: 14px; padding: 12px 14px; background: #fff; border-left: 4px solid #a3261c; font-size: 14px; line-height: 1.6; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+  .evidence-list strong { font-family: 'Special Elite', 'Courier New', monospace; font-weight: 400; color: #a3261c; }
   .sealed { margin-top: 14px; padding: 14px; text-align: center; border: 2px dashed rgba(42,36,24,0.35); border-radius: 4px; font-size: 13px; color: #6b5f48; }
 
   .suspect { margin-top: 12px; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; display: none; }
@@ -193,20 +184,19 @@
   <div class="challenge-header">
     <div class="emoji">🎒</div>
     <h1>Whose evidence is this?</h1>
-    <p>Empty your bag or pockets, lay 3 to 5 items on the table like crime scene evidence, and let AI write the detective report. Everyone reads the reports and guesses the suspect.</p>
+    <p>Pick 3 to 5 items from your bag or pockets, describe them to AI, and let it write the detective report. Everyone reads the reports and guesses the suspect.</p>
   </div>
 
   <div class="how-to">
     <h2>How to play</h2>
     <ol class="steps">
-      <li>Pick 3 to 5 items from your bag or pockets and lay them out on the table</li>
-      <li>Take a photo of them</li>
-      <li>Upload the photo to ChatGPT, Claude or any AI with this prompt:</li>
+      <li>Pick 3 to 5 items from your bag or pockets</li>
+      <li>Paste this prompt into ChatGPT, Claude or any AI, and replace the brackets with your items:</li>
     </ol>
-    <div class="prompt-box" id="promptText">I'm playing a detective game. This photo shows items from someone's bag laid out as crime scene evidence. Write a short, dramatic detective report (max 5 sentences) analysing each item and deducing the suspect's personality and habits. Don't guess a name.</div>
+    <div class="prompt-box" id="promptText">I'm playing a detective game. These items were found in a suspect's bag: [your items, e.g. a half-eaten granola bar, three pens that don't work, a gym card]. Write a short, dramatic detective report (max 5 sentences) analysing each item and deducing the suspect's personality and habits. Don't guess a name.</div>
     <button class="copy-btn" id="copyBtn" onclick="copyPrompt()">Copy prompt</button>
-    <ol class="steps" start="4" style="margin-top:12px;">
-      <li>Submit the report and the photo below. Only the report is shown until the big reveal</li>
+    <ol class="steps" start="3" style="margin-top:12px;">
+      <li>Submit the report and your list of items below. Only the report is shown until the big reveal</li>
       <li>Read the other reports and guess the suspects</li>
     </ol>
   </div>
@@ -234,12 +224,9 @@
         <textarea id="reportInput" placeholder="Paste the AI's report here. This is what everyone reads."></textarea>
       </div>
       <div>
-        <span class="field-label">Photo of your evidence</span>
-        <div class="upload-area" id="uploadArea">
-          <input type="file" id="fileInput" accept="image/*" onchange="handleFileSelect(this)" aria-label="Upload evidence photo" />
-          <div class="upload-label" id="uploadLabel">📸 Tap to upload or take a photo<br><span>Stays sealed until the reveal</span></div>
-          <img class="preview-img" id="previewImg" alt="Preview of your evidence photo" />
-        </div>
+        <label class="field-label" for="itemsInput">Your items</label>
+        <input type="text" id="itemsInput" placeholder="e.g. granola bar, 3 broken pens, gym card" maxlength="200" />
+        <div class="field-hint">Sealed until the reveal</div>
       </div>
       <div class="form-err" id="formErr"></div>
       <div class="form-success" id="formSuccess"></div>
@@ -282,8 +269,6 @@
   let entries = [], guesses = [], revealed = false, isAdmin = false;
   let myVote = null;
   try { myVote = localStorage.getItem('oreo_evidence_vote'); } catch(e) {}
-  let selectedImageBase64 = null;
-
   function setSyncStatus(state, msg) {
     document.getElementById('syncDot').className = 'sync-dot ' + state;
     document.getElementById('syncMsg').textContent = msg;
@@ -297,38 +282,6 @@
       btn.textContent = 'Copied ✓';
       setTimeout(() => btn.textContent = 'Copy prompt', 1800);
     }).catch(() => { btn.textContent = 'Select and copy the text above'; });
-  }
-
-  function handleFileSelect(input) {
-    const file = input.files[0];
-    const err = document.getElementById('formErr');
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      err.textContent = 'That photo is over 15MB. Choose a smaller one.';
-      err.classList.add('show'); return;
-    }
-    err.classList.remove('show');
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX = 900;
-        let w = img.width, h = img.height;
-        if (w > h && w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
-        else if (h >= w && h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        selectedImageBase64 = canvas.toDataURL('image/jpeg', 0.8);
-        const preview = document.getElementById('previewImg');
-        preview.src = selectedImageBase64;
-        preview.classList.add('show');
-        document.getElementById('uploadLabel').style.display = 'none';
-        document.getElementById('uploadArea').classList.add('has-image');
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
   }
 
   async function load() {
@@ -353,13 +306,14 @@
   async function submitEntry() {
     const author = document.getElementById('authorInput').value.trim();
     const report = document.getElementById('reportInput').value.trim();
+    const items = document.getElementById('itemsInput').value.trim();
     const err = document.getElementById('formErr');
     const suc = document.getElementById('formSuccess');
     err.classList.remove('show'); suc.classList.remove('show');
 
     if (!author) { err.textContent = 'Add your name.'; err.classList.add('show'); return; }
     if (!report) { err.textContent = 'Paste the AI detective report.'; err.classList.add('show'); return; }
-    if (!selectedImageBase64) { err.textContent = 'Upload a photo of your evidence.'; err.classList.add('show'); return; }
+    if (!items) { err.textContent = 'List the items you described to the AI.'; err.classList.add('show'); return; }
     if (entries.find(e => e.author.toLowerCase() === author.toLowerCase())) {
       err.textContent = 'This name already submitted evidence.'; err.classList.add('show'); return;
     }
@@ -369,16 +323,12 @@
     try {
       const res = await fetch(ENTRIES_API, {
         method: 'POST', headers: HEADERS,
-        body: JSON.stringify({ author, report, image_data: selectedImageBase64, votes: 0 })
+        body: JSON.stringify({ author, report, items, votes: 0 })
       });
       if (!res.ok) throw new Error();
       document.getElementById('authorInput').value = '';
       document.getElementById('reportInput').value = '';
-      document.getElementById('previewImg').classList.remove('show');
-      document.getElementById('uploadLabel').style.display = '';
-      document.getElementById('uploadArea').classList.remove('has-image');
-      document.getElementById('fileInput').value = '';
-      selectedImageBase64 = null;
+      document.getElementById('itemsInput').value = '';
       suc.textContent = '🕵️ Evidence submitted. Now go investigate the other cases.';
       suc.classList.add('show');
       await load();
@@ -506,10 +456,10 @@
           }).join('')
         : `<div class="no-guesses">No guesses yet. Who's the suspect?</div>`;
 
-      const showPhoto = revealed || isAdmin;
-      const photo = showPhoto
-        ? `<div class="evidence-photo show"><img src="${esc(e.image_data)}" alt="Evidence for case ${num}" loading="lazy" /></div>`
-        : `<div class="sealed">🔒 Evidence photo sealed until the reveal</div>`;
+      const showItems = revealed || isAdmin;
+      const photo = showItems
+        ? `<div class="evidence-list"><strong>Evidence found:</strong> ${esc(e.items)}</div>`
+        : `<div class="sealed">🔒 Evidence list sealed until the reveal</div>`;
       const adminHint = isAdmin && !revealed ? `<div class="admin-hint">Suspect: ${esc(e.author)}</div>` : '';
       const delBtn = isAdmin ? `<button class="del-btn" onclick="deleteEntry(${e.id},${num})">Delete</button>` : '';
 
